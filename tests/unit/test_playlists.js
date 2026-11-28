@@ -82,7 +82,7 @@ eq(tab('video_playlists').data, [['key', 'playlist_id', 'title', 'tagline', 'sho
 eq(tab('video_playlists').fmtRows, tab('video_playlists').getMaxRows(), 'video_playlists: whole columns text, so rows Daniel adds stay text');
 const pv = tab('playlist_videos');
 eq(pv.data[0], ['key', 'position', 'video_id', 'title', 'published', 'seconds', 'views', 'embeddable', 'updated'], 'playlist_videos header');
-eq([r.ok, r.playlists[0].kept, r.playlists[0].dropped], [true, 56, { private: 1, deleted: 1, 'other channel': 1, 'bad id': 1, duplicate: 1, unavailable: 1, 'not public': 1 }], 'drops by reason');
+eq([r.ok, r.playlists[0].kept, r.playlists[0].dropped], [true, 56, { private: 1, deleted: 1, 'bad id': 1, duplicate: 1, 'public on another channel': 1, 'private or deleted': 1, unlisted: 1 }], 'drops by reason');
 const mv = rowsOf('music-videos');
 eq(mv.length, 56);
 eq(mv.map(x => x[2]), [1, 2, 3, 4, 5].map(vid).concat(['-startsDash', vid(6)], Array.from({ length: 49 }, (_, i) => vid(i + 7))), 'playlist order kept');
@@ -93,9 +93,9 @@ eq([rawOf('music-videos')[5][2], rawOf('music-videos')[5][3], mv[5][5], mv[5][6]
 eq([mv[6][3], mv[6][5]], ['A B C', '0'], 'control characters cleaned; P0D is 0 s');
 assert.ok(pv.data.every(row => row.every(v => typeof v === 'string')), 'every cell is text');
 eq(calls.items.map(c => [c.part, c.q.maxResults, c.q.pageToken || '']), [['snippet,contentDetails', 50, ''], ['snippet,contentDetails', 50, 'p1']], 'paged list calls');
-eq(calls.videos, [{ part: 'contentDetails,statistics,status', n: 50 }, { part: 'contentDetails,statistics,status', n: 8 }], 'videos in batches of 50');
+eq(calls.videos, [{ part: 'contentDetails,statistics,status', n: 50 }, { part: 'contentDetails,statistics,status', n: 9 }], 'videos in batches of 50');
 eq(ctx.logs.length, 1);
-assert.ok(/^plSetup: music-videos: 56 kept, .*private 1.*dropped$/.test(ctx.logs[0]), 'summary: ' + ctx.logs[0]);
+assert.ok(/^plSetup: music-videos: 56 kept, left out: .*private 1.*public on another channel 1, private or deleted 1, unlisted 1$/.test(ctx.logs[0]), 'summary: ' + ctx.logs[0]);
 const noData = () => { const all = ctx.logs.join('\n'); [SEED_ID, 'vid0', 'startsDash', 'Song ', 'HYPERLINK', 'UC', 'PLlive', 'quota', 'backend'].forEach(s => assert.ok(!all.includes(s), 'log leaks ' + s)); };
 noData();
 

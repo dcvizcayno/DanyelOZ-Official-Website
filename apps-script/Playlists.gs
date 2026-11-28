@@ -148,10 +148,9 @@ function plFetch_(playlistId, own, dropped) {
     if (title === 'Private video') return drop('private');
     if (title === 'Deleted video') return drop('deleted');
     if (!PL_VIDEO_ID_RE.test(id)) return drop('bad id');
-    if (String(sn.videoOwnerChannelId || '') !== own) return drop('other channel');
     if (seen[id]) return drop('duplicate');
     seen[id] = true;
-    kept.push({ id: id, title: plClean_(title, 200), published: String(cd.videoPublishedAt || '') });
+    kept.push({ id: id, title: plClean_(title, 200), published: String(cd.videoPublishedAt || ''), owner: String(sn.videoOwnerChannelId || '') });
   });
 
   const info = {};
@@ -164,10 +163,13 @@ function plFetch_(playlistId, own, dropped) {
   const rows = [];
   kept.forEach(function (k) {
     const v = info[k.id];
-    if (!v) return drop('unavailable');
+    // YouTube returns nothing for a video this account can't see: private on another account, or deleted.
+    if (!v) return drop('private or deleted');
     const st = v.status || {};
-    if (st.privacyStatus !== 'public') return drop('not public');
-    if (st.uploadStatus && st.uploadStatus !== 'processed') return drop('unavailable');
+    if (st.privacyStatus === 'unlisted') return drop('unlisted');
+    if (st.privacyStatus !== 'public') return drop('private');
+    if (st.uploadStatus && st.uploadStatus !== 'processed') return drop('still processing');
+    if (k.owner !== own) return drop('public on another channel');
     rows.push({ key: '', position: String(rows.length + 1), video_id: k.id, title: k.title, published: k.published,
       seconds: plSeconds_(v.contentDetails && v.contentDetails.duration),
       views: v.statistics && /^\d+$/.test(String(v.statistics.viewCount)) ? String(v.statistics.viewCount) : '',
@@ -222,12 +224,12 @@ function plWrite_(key, videos) {
   }
 }
 
-/* Counts only: per key, kept and dropped by reason. */
+/* Counts only: per key, kept and left out by reason. */
 function plSummary_(out) {
   if (!out.ok && !out.playlists.length) return 'stopped (' + out.error + ')';
   return out.playlists.map(function (p) {
     if (!p.ok) return p.key + ': failed (' + p.error + '), old rows kept';
     const why = Object.keys(p.dropped).map(function (k) { return k + ' ' + p.dropped[k]; }).join(', ');
-    return p.key + ': ' + p.kept + ' kept, ' + (why || 'none') + ' dropped';
+    return p.key + ': ' + p.kept + ' kept' + (why ? ', left out: ' + why : ', none left out');
   }).join('; ');
 }
