@@ -104,9 +104,9 @@ Tips: go slowly, keep the mouse still on each item, no music over the recording,
 
 ### Step 3: the domain
 
-TikTok checks that the website in the video matches the **Website URL** in your app's basic info. The video shows `script.google.com`. In the app's basic info, if the Website URL is `https://www.danyeloz.info`, keep it and add this to the explanation box (it fits within the 1000 characters with the text in section 1):
+TikTok checks that the website in the video matches the **Website URL** in your app's basic info. The video shows `script.google.com`. In the app's basic info, if the Website URL is `https://www.danyeloz.info`, keep it and replace the first paragraph of the section 1 explanation with this one (the whole text stays under 1000 characters):
 
-> The tool is a private Google Apps Script web app (script.google.com) owned by danyeloz.info; its Terms and Privacy Policy are on danyeloz.info.
+> Danyel OZ Studio is my private Google Apps Script web app (script.google.com) for danyeloz.info. Only I use it, to post my own music Shorts to my own TikTok account. Terms and Privacy are on danyeloz.info.
 
 If TikTok rejects again over the domain, the fix is a hidden page on danyeloz.info that frames the admin app. Ask Claude.
 
@@ -116,4 +116,4 @@ If TikTok rejects again over the domain, the fix is a hidden page on danyeloz.in
 Fixed: only Login Kit + Content Posting API, scopes user.info.basic + video.publish. New sandbox videos show full flow.
 ```
 
-(118 characters.)
+(119 characters.)
