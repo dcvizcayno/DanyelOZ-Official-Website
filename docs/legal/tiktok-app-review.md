@@ -52,3 +52,68 @@ If TikTok sends it back over the domain, the fix is a hidden page on danyeloz.in
 ## 5. After approval
 
 Put the real (production) Client key and secret back in Script Properties, connect TikTok again, set the account back to public, and tick Auto-post.
+
+## 6. Resubmission after the first rejection (Nov 28, 2026)
+
+TikTok's notes: "Scopes mismatch", the video didn't show the complete end-to-end flow, and it didn't clearly show how each product and scope works. The app itself already meets TikTok's posting screen rules, so nothing in the code changes. Fix the portal and redo the video.
+
+### Step 1: fix the scopes mismatch (portal, 2 minutes)
+
+TikTok's rule: every product and scope selected on the app must be shown in the video, and anything unused must be removed. The app only ever asks for `user.info.basic` and `video.publish` (TikTok.gs, `TT_SCOPES`).
+
+1. Developer portal > your app > **Products**. Keep only **Login Kit** and **Content Posting API**. Remove anything else (Display API, Share Kit, Data Portability, Webhooks if not used).
+2. Under Content Posting API, check **Direct Post** is on.
+3. **Scopes**: keep only `user.info.basic` and `video.publish`. Remove `video.upload`, `video.list`, `user.info.profile`, `user.info.stats` or anything else that shows up.
+4. Do the same in the **Sandbox** (its products and scopes must match).
+5. Take a screenshot of the scopes list for your own record.
+
+### Step 2: record two short videos instead of one
+
+TikTok allows up to 5 videos (50 MB each). Two clear videos, one per product, make it obvious to the reviewer. Use the **sandbox** (section 2 above): TikTok requires it for an app that hasn't been approved before.
+
+Before recording, in any video editor (even the Windows Photos app or CapCut), plan to add a text caption at the top of the screen for each step. Use exactly the captions below. They are what the reviewer looks for.
+
+**Video 1: Login Kit (about 1 minute)**
+
+| Caption on screen | What you do |
+|---|---|
+| Danyel OZ Studio: private web tool to post my own videos to my TikTok | Show the admin app with the address bar visible. Open Shorts, pick a Short, open the TikTok tab. Show it says "not connected". |
+| Login Kit: Connect TikTok | Click **Connect TikTok**. |
+| Scope user.info.basic: TikTok asks for permission | On TikTok's page, sign in with the sandbox target account. Hold still 3 seconds on the screen listing the permissions. Click **Authorize**. |
+| Connected | Show the "TikTok is connected" page, go back, reload. |
+| user.info.basic in use: the app shows which account it posts to | Point (mouse circle) at "Posting as Danyel OZ (@…)". |
+
+**Video 2: Content Posting API, Direct Post, video.publish (2 to 3 minutes)**
+
+| Caption on screen | What you do |
+|---|---|
+| Content Posting API (Direct Post), scope video.publish | Same TikTok tab, still connected. |
+| Creator info from TikTok | Point at "Posting as …" again (it's loaded fresh from creator_info). |
+| Preview of the video that will be posted | Play the video in the phone preview for a few seconds. |
+| Editable caption and hashtags | Change one word in the caption, click **Save changes**. |
+| Who can see it: no default, options from TikTok | Open the dropdown, show it starts on "Choose…", pick **Only me** (sandbox can only post private). |
+| Comments, Duet, Stitch: off by default | Show all three unticked, tick Comments. |
+| Commercial content disclosure | Turn on "This video promotes a brand…", show **Your brand** ("Promotional content") and **Branded content** ("Paid partnership"). Show that Branded content can't be used with Only me. Turn the toggle off again. |
+| Music Usage Confirmation | Point at the "By posting, you agree to TikTok's Music Usage Confirmation" line. |
+| My consent: nothing posts until I approve | Click **Approve for TikTok**, show "Approved". |
+| Post | Click **Post now** and confirm. Show "Sent. TikTok is processing it; this can take a few minutes." |
+| Status check (publish status endpoint) | Click **Check status** until it says **Posted on TikTok**. Cut out the waiting if it's long. |
+| End result: the video on my TikTok profile | Click **Open it**, or open TikTok on the phone and film the screen. Show the post with the caption and "Only me". |
+
+Tips: go slowly, keep the mouse still on each item, no music over the recording, and don't show any keys or secrets (don't open Script Properties on camera).
+
+### Step 3: the domain
+
+TikTok checks that the website in the video matches the **Website URL** in your app's basic info. The video shows `script.google.com`. In the app's basic info, if the Website URL is `https://www.danyeloz.info`, keep it and add this to the explanation box (it fits within the 1000 characters with the text in section 1):
+
+> The tool is a private Google Apps Script web app (script.google.com) owned by danyeloz.info; its Terms and Privacy Policy are on danyeloz.info.
+
+If TikTok rejects again over the domain, the fix is a hidden page on danyeloz.info that frames the admin app. Ask Claude.
+
+### Step 4: the "reason for this submission" box (120 characters max)
+
+```
+Fixed: only Login Kit + Content Posting API, scopes user.info.basic + video.publish. New sandbox videos show full flow.
+```
+
+(118 characters.)
