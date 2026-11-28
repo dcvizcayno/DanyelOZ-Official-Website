@@ -20,6 +20,7 @@ Nothing here touches the real Song Database, Drive, YouTube, Spotify or GitHub: 
 | `node tests/unit/test_sync.js apps-script` | Sync licensing (`Sync.gs`): every save rule (BPM, key, moods, genres, vocal, featured cap of 10, unknown ISRC), links, emails, long digit runs and IPI/CAE refused in public text, contact form host check, formula-safe writes, `getSyncAdmin` writes nothing, Copy from studio notes takes only BPM and key |
 | `node tests/unit/test_formssetup.js apps-script` | Own forms (`FormsSetup.gs`, mocks of FormApp, SpreadsheetApp, ScriptApp, MailApp, PropertiesService): both forms and their fields, safe re-run (reuses forms, inbox and trigger by stored id; puts back changed settings), inbox never the Song Database, the inbox trigger and its notification mail (Reply-To only for a valid email, subject without line breaks, no inbox link, no reply values in logs), calls without a real event send nothing, the `FORMS_JSON` block matches the `forms.json` schema |
 | `node tests/unit/test_inbox.js apps-script` | Inbox, auto-reply and 9 am to-do (`Inbox.gs`, loaded with `Code.gs` and `FormsSetup.gs`; mocks of SpreadsheetApp, MailApp, CalendarApp, ScriptApp, PropertiesService, LockService, Utilities, Session, FormApp): owner-only server functions, address key and 30-day rule, skip list, burst pause, caps (5 per run, 30 a day, 5 tests a day), quota floor 46, 20 min to 72 h window and only after the switch went on, first name filter, no message text in the mail, claim-then-send under the lock, 1-year delete with token, private calendar event without guests, one event a day, no event when nothing is open, triggers touch only their two handlers, no name clashes across all `.gs` files |
+| `node tests/unit/test_playlists.js apps-script` | Video playlists (`Playlists.gs`, loaded with the other `.gs` files; mocks of SpreadsheetApp, LockService, Utilities, Logger, ScriptApp and YouTube): no `video_playlists` tab means no writes, the first row, Daniel's edits never overwritten, every drop reason (private, deleted, bad id, another channel, duplicate, unavailable, not public, not processed), playlist order and positions, every cell text and formula-safe, paging, 500 cap and 10-page stop, a YouTube error or busy lock keeps the old rows, a missing channel writes nothing, a one-playlist refresh leaves the others alone, writes only under the lock, no ids, titles or error text in logs, durations, the daily trigger, no name clashes across all `.gs` files |
 | `node tests/unit/test_spotify_backfill.js` | `tools/SpotifyBackfill.gs`: blank cells only, artist check, 429 pause, resume |
 
 Each prints a "PASSED" line at the end; any failure stops with the line that broke.
@@ -67,3 +68,11 @@ node tests/widgets/sync_form.js       # sync.html Request a license form: song p
 ```
 
 `test_formscore.js` needs only Node; the other two need Playwright. After any forms change, also run `catalogue.js`, `one_sheet.js` and `sandbox.js` to confirm the sync pages still pass.
+
+## Widgets (video playlists)
+
+Same harness as the sync pages; the fixtures are `tests/widgets/fixtures/video_playlists.csv` and `tests/widgets/fixtures/video_playlist_videos.csv`.
+
+```
+node tests/widgets/videos.js          # videos.html?list=<key> at 1400 and 390 px: videos sorted by position, hidden, unknown and badly written keys, bad video ids dropped, planted markup stays text, fallbacks (cache, Try again, playlist and channel links), only YouTube links, never the relay in list mode (Playwright)
+```

@@ -1,0 +1,33 @@
+// QA T-004 probe of Playlists.gs with own mocks (part 1). Prints PASS/FAIL per check, exit 1 on any FAIL.
+const {make,item,vid,own}=require('./pl_mocks.js');let fails=0;
+const ok=(c,n,x)=>{console.log((c?'PASS ':'FAIL ')+n+(c?'':' :: '+JSON.stringify(x)));if(!c)fails++;};
+const SEED='PLd786SAFI2_utuzmRXPE1-uN2-vQbdAE3';
+const rowsOf=(t,key)=>{const sh=t.sheets.playlist_videos,h=sh.data[0];return sh.data.slice(1).filter(r=>r[h.indexOf('key')]===key).map(r=>Object.fromEntries(h.map((c,i)=>[c,r[i]])));};
+let L={};L[SEED]=Array.from({length:120},(_,i)=>item(vid(i)));
+let t=make({lists:L});let out=t.ctx.plSetup();
+const vp=t.sheets.video_playlists;
+ok(vp&&vp.data[0].join()==='key,playlist_id,title,tagline,show','list tab header',vp&&vp.data[0]);
+ok(vp.data[1].join('|')==='music-videos|'+SEED+'|Music Videos|MUSIC VIDEOS|TRUE','seed row',vp.data[1]);
+ok(vp.fmt['5,3']==='@'&&vp.fmt['1000,5']==='@','list tab text format on all rows');
+const pv=t.sheets.playlist_videos;ok(pv.data[0].join()==='key,position,video_id,title,published,seconds,views,embeddable,updated','videos tab header',pv.data[0]);
+let r=rowsOf(t,'music-videos');ok(r.length===120&&r.every((x,i)=>x.video_id===vid(i)&&x.position===String(i+1)),'120 kept in playlist order');
+const pi=t.yt.calls.filter(c=>c[0]==='pi');ok(pi.length===3&&pi.every(c=>c[1]==='snippet,contentDetails'&&JSON.parse(c[2]).maxResults===50),'3 pages of maxResults 50',pi);
+const vc=t.yt.calls.filter(c=>c[0]==='v');ok(vc.length===3&&vc.every(c=>c[1]==='contentDetails,statistics,status'&&c[2]<=50),'Videos.list batches <=50',vc);
+ok(r[0].seconds==='185'&&r[0].views==='42'&&r[0].embeddable==='TRUE'&&r[0].published==='2026-01-01T00:00:00Z','fields');
+ok(pv.fmt['2,4']==='@'&&pv.fmt['121,9']==='@','written rows @ format');
+ok(t.held()===0,'locks released');ok(out.ok===true,'setup ok');
+vp.data[1][3]='MY TAGLINE';vp.data.push(['live','PLd786SAFI2_liveLiveLive0001','Live','LIVE','FALSE']);
+const before=JSON.stringify(vp.data);t.ctx.plSetup();ok(JSON.stringify(vp.data)===before,'rerun setup leaves video_playlists untouched');
+L={};L[SEED]=Array.from({length:620},(_,i)=>item(vid(i)));t=make({lists:L});t.ctx.plSetup();
+r=rowsOf(t,'music-videos');ok(r.length===500&&r[499].video_id===vid(499),'cap 500',r.length);
+ok(t.yt.calls.filter(c=>c[0]==='pi').length===10,'10 pages max');
+L={};L[SEED]=[item(vid(1)),item('x0000000001',{title:'Private video'}),item('x0000000002',{title:'Deleted video'}),item(vid(2),{ch:'UCother000000000000000000'}),
+ item(vid(3)),item(vid(4)),item(vid(5)),item('bad<id>',{}),item(vid(1)),item(vid(6))];
+const V={};V[vid(3)]={status:{privacyStatus:'unlisted',embeddable:true},contentDetails:{duration:'PT1H2M3S'}};V[vid(4)]=null;
+V[vid(5)]={status:{privacyStatus:'public',uploadStatus:'rejected'}};V[vid(6)]={status:{privacyStatus:'public',uploadStatus:'processed',embeddable:false},contentDetails:{duration:'P1DT1S'},statistics:{viewCount:'abc'}};
+t=make({lists:L,vids:V});out=t.ctx.plSetup();r=rowsOf(t,'music-videos');
+ok(r.map(x=>x.video_id).join()===[vid(1),vid(6)].join()&&r[1].position==='2','drops private/deleted/other ch/not public/missing/rejected/bad id/dup',r.map(x=>x.video_id));
+ok(r[1].embeddable===''&&r[1].seconds==='86401'&&r[1].views==='','not embeddable blank, P1DT1S, bad views blank',r[1]);
+const d=out.playlists[0].dropped;ok(d.private===1&&d.deleted===1&&d['other channel']===1&&d['not public']===1&&d.unavailable===2&&d.duplicate===1&&d['bad id']===1,'drop counts',d);
+const S=t.ctx.plSeconds_;ok(S('PT1H2M3S')==='3723'&&S('PT45S')==='45'&&S('PT2M')==='120'&&S('P0D')==='0'&&S('')===''&&S('PT')===''&&S('P')===''&&S('xx')===''&&S(undefined)==='','durations');
+console.log(fails?'pl_probe: '+fails+' FAILED':'pl_probe: ALL PASSED');process.exit(fails?1:0);

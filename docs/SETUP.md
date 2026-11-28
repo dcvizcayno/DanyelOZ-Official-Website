@@ -146,3 +146,21 @@ The **Inbox** screen in the admin app lists every contact message and sync licen
 - Everything: press **Remove** in the Triggers card (or run `removeInboxTriggers`). It removes only these two triggers, never the form trigger from section 10.
 
 **Older than 1 year.** The Inbox screen's **Count old messages** button, then **Delete**, removes rows older than 1 year from the inbox sheet only. The Google Forms responses and the Gmail copies still need the monthly steps in section 10.
+
+## 12. Video playlists (the Music Videos carousel)
+
+The home page "Music Videos" carousel can show any of your own public YouTube playlists. The admin app copies each playlist's videos into two public tabs of the Song Database, once a day, and the carousel `videos.html?list=<key>` reads them. `video_playlists` is yours to edit (one row per playlist). `playlist_videos` is written by the script only: don't edit it by hand, the next refresh overwrites it.
+
+1. Open the Song Database > **Extensions > Apps Script**. Add a script file **Playlists** and paste in `apps-script/Playlists.gs`. **Save.** The **YouTube** service from section 1 (step 3) must be there.
+2. In the function list at the top, choose **plSetup** and press **Run**. Run it once.
+3. If Google asks for permission, sign in with the account that owns **@danyeloz1554** and approve it (on "Google hasn't verified this app": **Advanced > Go to … (unsafe) > Allow**, as in section 4). If the YouTube permission from section 4 is already approved, there may be no new prompt. `Playlists.gs` only reads your channel, your playlists and their public videos; it never uploads, changes or deletes anything.
+4. Check the **Execution log**: one line per playlist with the number of videos kept and the number dropped for each reason (private, deleted, another channel, unavailable, duplicate). Then check the two new tabs in the Song Database: `video_playlists` has one row (music-videos, Music Videos) and `playlist_videos` has one row per video. If the log says the channel couldn't be read, nothing was written: make sure you are signed in with the channel's Google account and run it again.
+5. Choose **plInstallTrigger** and press **Run**. This adds the daily refresh at 5 am (`plDailyRefresh`, script time zone). Running it again doesn't add a second copy. To stop it, run **plRemoveTrigger** (it removes only this trigger).
+6. **Swap the home page carousel.** In Google Sites, open the home page. The "Music Videos" carousel there is today an embed-code block (pasted code). Add **Insert > Embed > By URL**: `https://dcvizcayno.github.io/danyeloz-embeds/videos.html?list=music-videos`, put it where the old block is and give it the same height. Keep the old block as a hidden backup until you're happy with the new one, then delete it. Publish.
+
+**Add a playlist later.**
+1. In `video_playlists`, add a row: **key** in lowercase letters, digits and dashes (for example `live-sessions`); **playlist_id**, the part of the YouTube playlist link after `list=` (it starts with PL); **title**; **tagline** (the small line next to the Danyel OZ name on the carousel; leave it blank to use the title in capitals); **show** `TRUE`.
+2. Run **plRefresh** from the editor, or wait for the daily 5 am refresh.
+3. Embed it with Insert > Embed > By URL: `https://dcvizcayno.github.io/danyeloz-embeds/videos.html?list=<key>`.
+
+Only your own public videos show, at most 500 per playlist. To hide a playlist, clear its **show** cell: the carousel then shows a short message and a link to your channel.
