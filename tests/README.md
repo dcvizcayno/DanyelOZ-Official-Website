@@ -76,5 +76,6 @@ Same harness as the sync pages; the fixtures are `tests/widgets/fixtures/video_p
 
 ```
 node tests/widgets/presave.js        # upcoming-details.html pre-save button and QR, in-progress.html pre-save link and small Bandcamp player, at 1400 and 390 px: planted bad links and markup, QR only from Drive, broken QR hidden, fallbacks (Playwright)
+node tests/widgets/music-highlights-square.js  # music-highlights.html square (1:1) Bandcamp player as wide as the card, album and track codes, no player for another host, at 1400 and 390 px (Playwright)
 node tests/widgets/videos.js          # videos.html?list=<key> at 1400 and 390 px: videos sorted by position, hidden, unknown and badly written keys, bad video ids dropped, planted markup stays text, fallbacks (cache, Try again, playlist and channel links), only YouTube links, never the relay in list mode (Playwright)
 ```
