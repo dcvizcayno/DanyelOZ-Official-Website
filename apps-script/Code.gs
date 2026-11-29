@@ -6,6 +6,8 @@
  *   song_id, song_title, release_date, release_type, song_genre, song_description, song_ISRC, song_qr
  * Optional columns (used when present):
  *   song_upc, record_label, yt_video_link, spotify_link, appl_music_link, amazon_link, bandcamp_embed, song_arts
+ *   distro_kid_presave_url, presave_qr (added at the end on the first save with a pre-save link; the QR is made
+ *   automatically by QRCodeGenerator.gs)
  */
 
 const SHEET_NAME = '';                          // blank = find the tab whose row 1 has song_id and song_title
@@ -17,9 +19,12 @@ const COLUMNS = ['song_id', 'song_title', 'release_date', 'release_type',
                  'song_genre', 'song_description', 'song_ISRC', 'song_qr'];
 const OPTIONAL = ['song_upc', 'record_label', 'yt_video_link', 'spotify_link',
                   'appl_music_link', 'amazon_link', 'bandcamp_embed', 'song_arts',
-                  'song_theme_1', 'song_theme_2'];   // themes: added by the Singles Page screen
+                  'song_theme_1', 'song_theme_2',    // themes: added by the Singles Page screen
+                  'distro_kid_presave_url', 'presave_qr'];   // pre-save: added on first use (saveSong)
 const ALL_FIELDS = COLUMNS.concat(OPTIONAL);
 const TEXT_ONLY = ['song_ISRC', 'song_upc'];    // kept as text so leading zeros and long numbers survive
+const PRESAVE_COLUMNS = ['distro_kid_presave_url', 'presave_qr'];
+const PRESAVE_URL_RE = /^https:\/\/(www\.)?distrokid\.com\/hyperfollow\/[\w.-]+\/[\w.%-]+\/?$/i;   // DistroKid HyperFollow pre-save page
 
 /* ---------- Web page ---------- */
 
@@ -48,6 +53,9 @@ function onOpen() {
     .addItem('Open data entry', 'openSidebar_')
     .addItem('Import new releases from Apple Music', 'importFromAppleMenu_')
     .addToUi();
+  // Menus of the other sheet tools in this project (each file used to have its own onOpen, and only one can run).
+  if (typeof addSongQrMenu === 'function') addSongQrMenu();
+  if (typeof addAmazonBackfillMenu === 'function') addAmazonBackfillMenu();
 }
 
 function openSidebar_() {
@@ -208,16 +216,65 @@ function lock_() {
   return lock;
 }
 
+/* Saves the row, then (outside the lock) makes the pre-save QR when the pre-save link is new or changed. */
 function saveSong(data) {
+  const r = saveSongRow_(data);
+  const job = r.presaveJob; delete r.presaveJob;
+  if (!job) return r;
+  const warn = function (m) { r.warning = (r.warning ? r.warning + ' ' : '') + m; };
+  if (typeof qrMakePresave_ !== 'function') {
+    warn('Saved. The pre-save QR wasn’t made because QRCodeGenerator.gs isn’t in this Apps Script project yet.');
+    return r;
+  }
+  try {
+    const link = qrMakePresave_(job.title, job.url, sheet_());
+    const lock = lock_();
+    try {
+      const sh = sheet_();
+      const idx = headers_(sh);
+      // Write only if the row still holds the same song and the same link.
+      const row = sh.getRange(job.row, 1, 1, sh.getLastColumn()).getValues()[0];
+      if (norm_(row[idx.song_title]) === norm_(job.title) && String(row[idx.distro_kid_presave_url]).replace(/^'/, '').trim() === job.url) {
+        sh.getRange(job.row, idx.presave_qr + 1).setValue(link);
+        r.presave_qr = link;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (e) {
+    warn('Saved, but the pre-save QR couldn’t be made (' + e.message + '). Try again later from the sheet menu Song QR Tools > Generate Missing Pre-save QR Codes.');
+  }
+  return r;
+}
+
+/* Adds the pre-save columns at the end of row 1 when the sheet doesn't have them yet (text format). */
+function addPresaveColumns_(sh) {
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0]
+    .map(function (h) { return String(h).trim().toLowerCase(); });
+  const missing = PRESAVE_COLUMNS.filter(function (c) { return head.indexOf(c) < 0; });
+  if (!missing.length) return;
+  const at = sh.getLastColumn() + 1;
+  const need = at + missing.length - 1 - sh.getMaxColumns();
+  if (need > 0) sh.insertColumnsAfter(sh.getMaxColumns(), need);
+  sh.getRange(1, at, 1, missing.length).setValues([missing]).setFontWeight('bold');
+  sh.getRange(1, at, sh.getMaxRows(), missing.length).setNumberFormat('@');
+}
+
+function saveSongRow_(data) {
   const t = timer_('saveSong');
   const lock = lock_();
   t.step('lock');
   try {
     const sh = sheet_();
-    const idx = headers_(sh);
+    let idx = headers_(sh);
     t.step('find tab + headers');
     const title = String(data.song_title || '').trim();
     if (!title) throw new Error('Song title is required.');
+    const presave = String(data.distro_kid_presave_url || '').trim();
+    if (presave && !PRESAVE_URL_RE.test(presave)) {
+      throw new Error('The pre-save link should be a DistroKid HyperFollow link, like https://distrokid.com/hyperfollow/danyeloz/song-name');
+    }
+    if (presave && (idx.distro_kid_presave_url == null || idx.presave_qr == null)) { addPresaveColumns_(sh); idx = headers_(sh); }
     if (typeof checkSongThemes_ === 'function') checkSongThemes_(data, idx);   // Singles.gs: Theme 1 required once themes exist
 
     const warnings = [];
@@ -254,8 +311,18 @@ function saveSong(data) {
     values[idx.song_title] = safeText_(title);
     values[idx.release_date] = parseDate_(data.release_date);
 
+    // Pre-save QR: kept while the link stays the same, cleared when the link changes or is removed (made again after the save).
+    let presaveJob = null;
+    if (idx.distro_kid_presave_url != null && idx.presave_qr != null) {
+      const oldUrl = String(values[idx.distro_kid_presave_url] || '').replace(/^'/, '').trim();
+      const oldQr = String(values[idx.presave_qr] || '').trim();
+      const qr = presave && presave === oldUrl ? oldQr : '';
+      values[idx.presave_qr] = safeText_(qr);
+      if (presave && !qr) presaveJob = { title: title, url: presave };
+    }
+
     ALL_FIELDS.forEach(function (c) {
-      if (['song_id', 'song_title', 'release_date'].indexOf(c) >= 0 || idx[c] == null) return;
+      if (['song_id', 'song_title', 'release_date', 'presave_qr'].indexOf(c) >= 0 || idx[c] == null) return;
       let v = String(data[c] == null ? '' : data[c]).replace(/\r\n/g, '\n');
       if (c !== 'song_description' && c !== 'bandcamp_embed') v = v.trim();
       if (c === 'song_ISRC') v = v.toUpperCase();
@@ -275,7 +342,8 @@ function saveSong(data) {
     t.step('write row');
     t.done();
 
-    return { ok: true, row: row, isNew: isNew, warning: warnings.join(' ') };
+    if (presaveJob) presaveJob.row = row;
+    return { ok: true, row: row, isNew: isNew, warning: warnings.join(' '), presaveJob: presaveJob };
   } finally {
     lock.releaseLock();
   }

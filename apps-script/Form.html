@@ -379,6 +379,14 @@
         <textarea id="bandcamp_embed" placeholder='<iframe style="border: 0; width: 100%; height: 120px;" src="https://bandcamp.com/EmbeddedPlayer/album=…"></iframe>'></textarea>
         <div class="msg-inline" id="bandcamp_embed_msg">Paste the Bandcamp &lt;iframe&gt; code. It should contain bandcamp.com/EmbeddedPlayer.</div>
       </div>
+      <div class="field">
+        <label for="distro_kid_presave_url">Spotify pre-save link (DistroKid)
+          <span class="hint">DistroKid: your release → HyperFollow → copy the link. The pre-save QR is made when you save.</span></label>
+        <input id="distro_kid_presave_url" type="url" placeholder="https://distrokid.com/hyperfollow/danyeloz/…">
+        <div class="msg-inline" id="distro_kid_presave_url_msg">This should be a DistroKid HyperFollow link: https://distrokid.com/hyperfollow/…</div>
+        <input id="presave_qr" type="hidden">
+        <div class="img-preview" id="presaveQrPreview" style="display:none"><div class="img-box" id="presaveQrBox"></div><div class="note" id="presaveQrNote"></div></div>
+      </div>
 
       <div class="section">Extras</div>
       <div class="field">
@@ -507,7 +515,9 @@
 <script>
   var FIELDS = ['song_id', 'song_title', 'release_date', 'release_type', 'song_genre', 'song_description',
                 'song_ISRC', 'song_qr', 'song_upc', 'record_label', 'yt_video_link', 'spotify_link',
-                'appl_music_link', 'amazon_link', 'bandcamp_embed', 'song_arts', 'song_theme_1', 'song_theme_2'];
+                'appl_music_link', 'amazon_link', 'bandcamp_embed', 'song_arts', 'song_theme_1', 'song_theme_2',
+                'distro_kid_presave_url', 'presave_qr'];
+  var PRESAVE_COLS = ['distro_kid_presave_url', 'presave_qr'];   // always shown; the server adds the columns on first use
   var songs = [];          // rows from the sheet
   var columns = [];        // columns that exist in the sheet
   var current = null;      // the song being edited (null = new)
@@ -542,7 +552,8 @@
     spotify_link: function (v) { return /^https:\/\/(open\.spotify\.com|spotify\.link)\//i.test(v); },
     appl_music_link: function (v) { return /^https:\/\/(music|itunes|geo\.music)\.apple\.com\//i.test(v); },
     amazon_link: function (v) { return /^https:\/\/(music\.)?amazon\.[a-z.]+\//i.test(v) || /^https:\/\/amzn\.to\//i.test(v); },
-    bandcamp_embed: function (v) { return !!bandcampSrc(v); }
+    bandcamp_embed: function (v) { return !!bandcampSrc(v); },
+    distro_kid_presave_url: function (v) { return /^https:\/\/(www\.)?distrokid\.com\/hyperfollow\/[\w.-]+\/[\w.%-]+\/?$/i.test(v); }
   };
   function check(id) {
     var el = $(id), v = el.value.trim(), ok = !v || CHECKS[id](v);
@@ -615,11 +626,27 @@
   pickers.art = makePicker('art', 'song_arts', 'artFile', 'artBox', 'artNote', 'artPreview', false);
   pickers.qr = makePicker('qr', 'song_qr', 'qrFile', 'qrBox', 'qrNote', 'qrPreview', true);
 
+  /* Shows the saved pre-save QR (made by the server) under the pre-save link. */
+  function showPresaveQr(s) {
+    var wrap = $('presaveQrPreview'), box = $('presaveQrBox'), note = $('presaveQrNote');
+    box.innerHTML = ''; note.textContent = '';
+    var qr = s && s.presave_qr, link = s && s.distro_kid_presave_url;
+    if (!link) { wrap.style.display = 'none'; return; }
+    wrap.style.display = '';
+    if (qr) {
+      var img = document.createElement('img'); img.src = driveImage(qr); img.alt = 'Spotify pre-save QR';
+      box.appendChild(img); note.textContent = 'Pre-save QR, shown on the Upcoming Release card.';
+    } else {
+      note.textContent = 'No pre-save QR yet. Save the song to make it.';
+    }
+  }
+
   /* ---------- Load ---------- */
   function loadSongs(thenSelectRow) {
     google.script.run
       .withSuccessHandler(function (res) {
         songs = res.songs || []; columns = res.columns || [];
+        PRESAVE_COLS.forEach(function (c) { if (columns.indexOf(c) < 0) columns.push(c); });
         // Hide inputs for columns the sheet doesn't have.
         document.querySelectorAll('[data-col]').forEach(function (el) {
           el.style.display = columns.indexOf(el.getAttribute('data-col')) >= 0 ? '' : 'none';
@@ -742,6 +769,7 @@
     if (window.renderSongShorts) window.renderSongShorts(s);
     markActive(true);
     pickers.art.reset(); pickers.qr.reset();
+    showPresaveQr(s);
     Object.keys(CHECKS).forEach(check);
     renderPreview();
     if (!keepStatus) setStatus('');

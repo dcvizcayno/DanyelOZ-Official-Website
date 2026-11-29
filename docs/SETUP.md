@@ -164,3 +164,11 @@ The home page "Music Videos" carousel can show any of your own public YouTube pl
 3. Embed it with Insert > Embed > By URL: `https://dcvizcayno.github.io/danyeloz-embeds/videos.html?list=<key>`.
 
 Only your own public videos show, at most 500 per playlist. To hide a playlist, clear its **show** cell: the carousel then shows a short message and a link to your channel.
+
+## 13. Spotify pre-save link and QR (DistroKid)
+
+1. In Apps Script, update **Code.gs**, **Form.html**, **QRCodeGenerator.gs** and **BackfillAmazonLinks.gs** from `apps-script/`, click **Save**, then **Deploy > Manage deployments > Edit > New version > Deploy** (keep "Execute as: Me" and "Only myself").
+2. In the admin app, open the song, paste the DistroKid HyperFollow link (DistroKid: your release > HyperFollow, it looks like `https://distrokid.com/hyperfollow/danyeloz/song-name`) into **Spotify pre-save link**, and save. The first time, two columns are added at the end of the sheet: `distro_kid_presave_url` and `presave_qr`. The QR is made right after the save and shows under the link.
+3. The home page Upcoming Release card then shows **Pre-save on Spotify** and the **Spotify Pre-Save QR**, and the Behind the Scenes **Pre-save** button opens the same link. Nothing to change in Google Sites, except: the Behind the Scenes In Progress embed is about 70 px taller now (the small Bandcamp player), so drag its box down a little if it scrolls.
+4. If a QR wasn't made (the save shows a warning), use the sheet menu **Song QR Tools > Generate Missing Pre-save QR Codes**. Changing the link makes a new QR; clearing it clears the QR.
+5. The sheet now shows all three menus (Danyel OZ, Song QR Tools, Amazon Back-Fill). Before, the three files each had their own `onOpen` and only one menu appeared.

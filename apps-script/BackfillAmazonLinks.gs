@@ -34,14 +34,9 @@ var AMAZON_BACKFILL_CONFIG = {
 };
 
 /**
- * Adds the "Amazon Back-Fill" menu to your Google Sheet.
- * NOTE: If another .gs file in this project already defines onOpen(), remove the
- * onOpen() below and call addAmazonBackfillMenu() from your existing onOpen().
+ * Adds the "Amazon Back-Fill" menu to your Google Sheet. Called from onOpen in Code.gs
+ * (one project can only have one onOpen).
  */
-function onOpen() {
-  addAmazonBackfillMenu();
-}
-
 function addAmazonBackfillMenu() {
   SpreadsheetApp.getUi()
     .createMenu('Amazon Back-Fill')

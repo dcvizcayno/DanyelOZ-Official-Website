@@ -9,6 +9,12 @@
  * 5. Saves `SongTitle_QR.png` to your Google Drive folder with "Anyone with link can view".
  * 6. Writes `https://drive.google.com/file/d/<FILE_ID>/view` into `song_qr`.
  * 7. Uses safe batching (25 rows/run) + 3.5 min timeout guard so it never hits Google's 6-min execution limit.
+ *
+ * Pre-save QR (Spotify pre-save through DistroKid HyperFollow):
+ * - The admin app makes it automatically when a song is saved with a new or changed `distro_kid_presave_url`
+ *   (Code.gs saveSong calls qrMakePresave_), and writes the Drive link into `presave_qr`.
+ * - For links typed straight into the sheet: Song QR Tools > Generate Missing Pre-save QR Codes.
+ * - Same diamond style and Drive folder as the song QRs, file name `SongTitle_PreSave_QR.png`.
  */
 
 const CONFIG = {
@@ -58,18 +64,24 @@ const CONFIG = {
     SONG_QR: 'song_qr',
     SPOTIFY_LINK: 'spotify_link',
     APPLE_MUSIC_LINK: 'appl_music_link',
+    PRESAVE_LINK: 'distro_kid_presave_url',
+    PRESAVE_QR: 'presave_qr',
   },
 };
+
+// Only DistroKid HyperFollow pre-save pages get a pre-save QR.
+const QR_PRESAVE_RE = /^https:\/\/(www\.)?distrokid\.com\/hyperfollow\/[\w.-]+\/[\w.%-]+\/?$/i;
 
 const AUTO_BATCH_HANDLER_ = 'continueAutoBatchQRs_';
 
 /**
- * Adds the manual "Song QR Tools" menu whenever the spreadsheet is opened.
+ * Adds the "Song QR Tools" menu. Called from onOpen in Code.gs (one project can only have one onOpen).
  */
-function onOpen() {
+function addSongQrMenu() {
   SpreadsheetApp.getUi()
     .createMenu('Song QR Tools')
     .addItem('Generate Missing QR Codes (Next Batch)', 'generateMissingSongQRs')
+    .addItem('Generate Missing Pre-save QR Codes', 'generateMissingPresaveQRs')
     .addItem('Auto-Process All Remaining (Safe Batches)', 'startAutoBatchQRs')
     .addItem('Stop Auto-Process', 'stopAutoBatchQRs')
     .addSeparator()
@@ -794,4 +806,69 @@ function notifyUser_(title, message) {
   } catch (e) {
     // Running from the Apps Script editor without an active Sheets UI context
   }
+}
+
+/* ---------- Pre-save QR ---------- */
+
+/**
+ * Makes one pre-save QR for a song and returns its Drive view link. Used by the admin app (Code.gs saveSong)
+ * and by generateMissingPresaveQRs. Throws when the link isn't a DistroKid pre-save link or the QR can't be made.
+ */
+function qrMakePresave_(songTitle, presaveUrl, sheet) {
+  const url = cleanCell_(presaveUrl);
+  if (!QR_PRESAVE_RE.test(url)) throw new Error('not a DistroKid pre-save link');
+  const data = sheet.getDataRange().getValues();
+  const folder = resolveTargetFolder_(data, resolveColumnIndices_(data[0]));
+  const title = cleanCell_(songTitle) || 'Song';
+  const file = folder.createFile(fetchDiamondQrBlob_(url, sanitizeFilename_(title) + '_PreSave_QR.png'));
+  file.setDescription('Spotify pre-save QR for "' + title + '" by ' + CONFIG.ARTIST_NAME);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return 'https://drive.google.com/file/d/' + file.getId() + '/view';
+}
+
+/**
+ * Menu: makes the pre-save QR for every row that has a DistroKid pre-save link and an empty presave_qr.
+ * Same batch cap and time guard as the song QRs.
+ */
+function generateMissingPresaveQRs() {
+  const startTime = Date.now();
+  try {
+    verifyActiveAccount_();
+  } catch (err) {
+    notifyUser_('Wrong Google Account Active', err.message);
+    return;
+  }
+  const sheet = getTargetSheet_();
+  const data = sheet.getDataRange().getValues();
+  const head = (data[0] || []).map(function (h) { return cleanCell_(h).toLowerCase(); });
+  const linkCol = head.indexOf(CONFIG.COLUMNS.PRESAVE_LINK);
+  const qrCol = head.indexOf(CONFIG.COLUMNS.PRESAVE_QR);
+  const titleCol = head.indexOf(CONFIG.COLUMNS.SONG_TITLE);
+  if (linkCol < 0 || qrCol < 0 || titleCol < 0) {
+    notifyUser_('No Pre-save Columns', 'This tab has no "' + CONFIG.COLUMNS.PRESAVE_LINK + '" and "' + CONFIG.COLUMNS.PRESAVE_QR +
+      '" columns yet. Save a pre-save link once in the admin app (it adds them), or open the song tab first.');
+    return;
+  }
+  const stats = { made: 0, skippedBadLink: 0, errors: 0, left: 0 };
+  for (let i = 1; i < data.length; i++) {
+    const url = cleanCell_(data[i][linkCol]);
+    if (!url || cleanCell_(data[i][qrCol])) continue;
+    if (!QR_PRESAVE_RE.test(url)) { stats.skippedBadLink++; continue; }
+    if ((CONFIG.MAX_PER_RUN > 0 && stats.made >= CONFIG.MAX_PER_RUN) || Date.now() - startTime > CONFIG.MAX_RUNTIME_MS) { stats.left++; continue; }
+    const title = cleanCell_(data[i][titleCol]) || ('Row_' + (i + 1));
+    try {
+      sheet.getRange(i + 1, qrCol + 1).setValue(qrMakePresave_(title, url, sheet));
+      stats.made++;
+      if (CONFIG.REQUEST_DELAY_MS > 0) Utilities.sleep(CONFIG.REQUEST_DELAY_MS);
+    } catch (err) {
+      stats.errors++;
+      Logger.log('Row ' + (i + 1) + ' (' + title + ') pre-save QR failed: ' + err.message);
+    }
+  }
+  SpreadsheetApp.flush();
+  const lines = ['Pre-save QR codes made: ' + stats.made];
+  if (stats.skippedBadLink) lines.push('Skipped (not a distrokid.com/hyperfollow/ link): ' + stats.skippedBadLink);
+  if (stats.errors) lines.push('Errors (check View > Executions log): ' + stats.errors);
+  if (stats.left) lines.push('Still to do (run it again): ' + stats.left);
+  notifyUser_('Pre-save QR Codes', lines.join('\n'));
 }
