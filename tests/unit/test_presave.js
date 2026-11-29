@@ -144,6 +144,27 @@ r = save(t, { distro_kid_presave_url: DK });
 assert.strictEqual(t.cell(2, 'distro_kid_presave_url'), DK);
 assert.ok(/QRCodeGenerator\.gs/.test(r.warning), r.warning);
 
+/* 11. The live sheet: a "distro_kid_presave_URL" column (capital URL) already exists, no presave_qr yet */
+const withLiveColumn = () => {
+  const s = setup(['Code.gs', 'QRCodeGenerator.gs']);
+  s.sheet.data[0].push('amazon_music_preview', 'distro_kid_presave_URL');
+  s.sheet.data[1].push('', DK);
+  s.sheet.data[2].push('', '');
+  return s;
+};
+t = withLiveColumn();
+r = save(t, { distro_kid_presave_url: DK });
+assert.deepStrictEqual(t.sheet.data[0].slice(-3), ['amazon_music_preview', 'distro_kid_presave_URL', 'presave_qr'], 'only presave_qr added, the existing column reused');
+assert.strictEqual(t.sheet.data[1][t.sheet.data[0].indexOf('distro_kid_presave_URL')], DK);
+assert.strictEqual(t.cell(2, 'presave_qr'), 'https://drive.google.com/file/d/QR1/view', 'QR made on first save of an existing link');
+assert.ok(!r.warning, r.warning);
+// The sheet menu on the same live layout adds presave_qr itself and fills it
+t = withLiveColumn();
+t.ctx.generateMissingPresaveQRs();
+assert.strictEqual(t.sheet.data[0][t.sheet.data[0].length - 1], 'presave_qr', 'menu adds presave_qr');
+assert.strictEqual(t.cell(2, 'presave_qr'), 'https://drive.google.com/file/d/QR1/view', 'menu fills Victoria');
+assert.strictEqual(t.cell(3, 'presave_qr'), '', 'no link, no QR');
+
 /* 10. One onOpen shows all three menus */
 t = setup(['Code.gs', 'QRCodeGenerator.gs', 'BackfillAmazonLinks.gs']);
 t.ctx.onOpen();

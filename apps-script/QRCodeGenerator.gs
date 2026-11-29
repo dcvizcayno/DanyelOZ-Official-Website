@@ -841,13 +841,21 @@ function generateMissingPresaveQRs() {
   const sheet = getTargetSheet_();
   const data = sheet.getDataRange().getValues();
   const head = (data[0] || []).map(function (h) { return cleanCell_(h).toLowerCase(); });
-  const linkCol = head.indexOf(CONFIG.COLUMNS.PRESAVE_LINK);
-  const qrCol = head.indexOf(CONFIG.COLUMNS.PRESAVE_QR);
-  const titleCol = head.indexOf(CONFIG.COLUMNS.SONG_TITLE);
-  if (linkCol < 0 || qrCol < 0 || titleCol < 0) {
-    notifyUser_('No Pre-save Columns', 'This tab has no "' + CONFIG.COLUMNS.PRESAVE_LINK + '" and "' + CONFIG.COLUMNS.PRESAVE_QR +
-      '" columns yet. Save a pre-save link once in the admin app (it adds them), or open the song tab first.');
+  const linkCol = head.indexOf(CONFIG.COLUMNS.PRESAVE_LINK.toLowerCase());
+  let qrCol = head.indexOf(CONFIG.COLUMNS.PRESAVE_QR.toLowerCase());
+  const titleCol = head.indexOf(CONFIG.COLUMNS.SONG_TITLE.toLowerCase());
+  if (linkCol < 0 || titleCol < 0) {
+    notifyUser_('No Pre-save Column', 'This tab has no "' + CONFIG.COLUMNS.PRESAVE_LINK + '" column. Open the song tab ' +
+      '(the one with song_title) and run it again, or save a pre-save link once in the admin app.');
     return;
+  }
+  if (qrCol < 0) {
+    // First run: add presave_qr at the end of row 1 (text format), like the admin app does.
+    qrCol = sheet.getLastColumn();
+    if (sheet.getMaxColumns() < qrCol + 1) sheet.insertColumnsAfter(sheet.getMaxColumns(), 1);
+    sheet.getRange(1, qrCol + 1).setValue(CONFIG.COLUMNS.PRESAVE_QR).setFontWeight('bold');
+    sheet.getRange(1, qrCol + 1, sheet.getMaxRows(), 1).setNumberFormat('@');
+    data.forEach(function (r) { r[qrCol] = ''; });
   }
   const stats = { made: 0, skippedBadLink: 0, errors: 0, left: 0 };
   for (let i = 1; i < data.length; i++) {
